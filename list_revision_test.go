@@ -35,6 +35,7 @@ func TestObservableListRevision(t *testing.T) {
 		{"Move to itself", func() { l.Move(1, 1) }, false},
 		{"Move out of range", func() { l.Move(0, 99) }, false},
 		{"Clear", func() { l.Clear() }, true},
+		{"Clear empty", func() { l.Clear() }, true},
 	}
 	for _, s := range steps {
 		before := l.Revision()
@@ -59,6 +60,25 @@ func TestObservableListRevisionSeenBySubscriber(t *testing.T) {
 	l.Set(0, "b")
 	if len(seen) != 2 || seen[0] != 1 || seen[1] != 2 {
 		t.Fatalf("revisions seen by the subscriber = %v, want [1 2]", seen)
+	}
+}
+
+// TestObservableListRevisionReentrant checks that a mutation made by a
+// subscriber from inside an event is counted too: one Append that triggers one
+// nested Append moves the revision by two.
+func TestObservableListRevisionReentrant(t *testing.T) {
+	l := NewObservableList[int]()
+	l.Subscribe(func(ev ListEvent[int]) {
+		if l.Len() == 1 {
+			l.Append(2)
+		}
+	})
+	l.Append(1)
+	if got := l.Revision(); got != 2 {
+		t.Fatalf("Revision after one Append and one nested Append = %d, want 2", got)
+	}
+	if got := l.Len(); got != 2 {
+		t.Fatalf("Len = %d, want 2", got)
 	}
 }
 
