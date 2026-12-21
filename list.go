@@ -38,6 +38,7 @@ type ObservableList[T any] struct {
 	items  []T
 	subs   map[int]func(ListEvent[T])
 	nextID int
+	rev    uint64 // incremented by emit: one step per emitted change
 }
 
 // NewObservableList builds a list seeded with the given items.
@@ -138,8 +139,26 @@ func (l *ObservableList[T]) SubscribeChanged(fn func()) (unsubscribe func()) {
 	return l.Subscribe(func(ListEvent[T]) { fn() })
 }
 
-// emit fans an event out to every subscriber.
+// Revision returns a counter that grows by one on every change the list emits,
+// whether or not anything is subscribed. A reader that caches something derived
+// from the list (a height index, a layout) can keep the revision it read and
+// rebuild only when Revision differs, without subscribing and so without the
+// list holding a reference to the reader. It counts events, not effects: a call
+// that emits no event (Append of nothing, an out-of-range RemoveAt, Set or Move,
+// Move to the same index) leaves it unchanged, while Clear always emits and so
+// always bumps it, even on an empty list. A new list starts at 0. It does not
+// see a change made inside an item, such as a write through a pointer the list
+// holds: that is not a list change and emits nothing. It describes one list
+// value only: a copy of the list (c := *l) shares its backing array, so a write
+// through the copy can change what l.At returns without bumping l.Revision;
+// use the list through its pointer. Like every ObservableList method, it is not
+// safe for concurrent use with a mutation.
+func (l *ObservableList[T]) Revision() uint64 { return l.rev }
+
+// emit records the change in the revision, then fans the event out to every
+// subscriber, so a subscriber reads the new Revision.
 func (l *ObservableList[T]) emit(ev ListEvent[T]) {
+	l.rev++
 	for _, fn := range l.subs {
 		fn(ev)
 	}
