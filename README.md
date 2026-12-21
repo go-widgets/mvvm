@@ -13,7 +13,7 @@ terminal-cell [`tui`](https://github.com/go-widgets/tui).
 | --- | --- |
 | `Observable[T]` | a bindable **property** (Get/Set/Subscribe, skips equal values, re-entrancy-safe) |
 | `Command` | a bindable **action** with `CanExecute` + `RaiseCanExecuteChanged` |
-| `ObservableList[T]` | a bindable **collection** emitting granular insert/remove/replace/move/reset events |
+| `ObservableList[T]` | a bindable **collection** emitting granular insert/remove/replace/move/reset events, plus a `Revision()` counter a reader can cache against without subscribing |
 
 Binding adapters reach a widget only through pointers to its value field and its
 callback slot — `BindField`, `OneWay`, `BindCommand`, `BindList`.
